@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="noels_pharmacy.PharmacyBarcodeDialog">
+        <Dialog title="dialogTitle">
+            <div class="o_noels_rx_load_dialog">
+                <div class="d-flex align-items-center gap-3 mb-3">
+                    <span class="o_noels_rx_mark">NP</span>
+                    <div>
+                        <h4 class="mb-1">Noel's Pharmacy Prescription</h4>
+                        <p class="text-muted mb-0">Scan the medication-label barcode or enter its NPX code.</p>
+                    </div>
+                </div>
+                <label class="form-label fw-bold" for="noels-pharmacy-barcode">Prescription Barcode</label>
+                <input
+                    id="noels-pharmacy-barcode"
+                    class="form-control form-control-lg text-uppercase font-monospace"
+                    t-ref="barcodeInput"
+                    t-att-placeholder="barcodePlaceholder"
+                    t-on-keydown="onKeydown"
+                    autocomplete="off"
+                    autocapitalize="characters"
+                    spellcheck="false"
+                />
+                <div class="form-text mt-2">Example: NPX123456789ABC</div>
+            </div>
+            <t t-set-slot="footer">
+                <button class="btn btn-primary btn-lg" t-on-click="submit" t-att-disabled="state.loading">
+                    <i class="fa fa-barcode me-2"/>
+                    <t t-if="state.loading">Loading...</t>
+                    <t t-else="">Load Prescription</t>
+                </button>
+                <button class="btn btn-secondary btn-lg" t-on-click="props.close" t-att-disabled="state.loading">Cancel</button>
+            </t>
+        </Dialog>
+    </t>
+
+    <t t-inherit="point_of_sale.ControlButtons" t-inherit-mode="extension">
+        <xpath expr="//div[hasclass('control-buttons-modal')]" position="inside">
+            <button
+                t-att-class="buttonClass"
+                t-on-click="onClickLoadPharmacyPrescription"
+                t-att-disabled="currentOrder?.uiState?.pharmacyPrescription?.exists"
+            >
+                <i t-att-class="currentOrder?.uiState?.pharmacyPrescription?.exists ? 'fa fa-check-circle me-2' : 'fa fa-barcode me-2'" role="img" aria-label="Load prescription"/>
+                <t t-if="currentOrder?.uiState?.pharmacyPrescription?.exists" t-esc="pharmacyPrescriptionLabel"/>
+                <t t-else="">Load Prescription</t>
+            </button>
+        </xpath>
+    </t>
+</templates>
