@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_pharmacy_dispensing_prepare_wizard_form" model="ir.ui.view">
+        <field name="name">pharmacy.dispensing.prepare.wizard.form</field>
+        <field name="model">pharmacy.dispensing.prepare.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Step 2 — Dispensing &amp; Label Details">
+                <sheet>
+                    <div class="oe_title">
+                        <h2>Dispensing &amp; Label Details</h2>
+                        <p class="text-muted mb-2">Review the Step 1 quantity, complete the directions and label information, then generate the POS barcode and print the medication labels.</p>
+                    </div>
+                    <group>
+                        <group>
+                            <field name="prescription_id"/>
+                            <field name="patient_id"/>
+                            <field name="prescriber_id"/>
+                        </group>
+                        <group>
+                            <field name="pharmacist_id"/>
+                            <field name="label_size"/>
+                            <field name="company_id" groups="base.group_multi_company"/>
+                        </group>
+                    </group>
+                    <field name="line_ids" nolabel="1" options="{'open_form_view': True}">
+                        <list editable="bottom" create="0" delete="0">
+                            <field name="prescribed_product_id" readonly="1"/>
+                            <field name="product_id"/>
+                            <field name="quantity" string="Qty Dispensed" readonly="1"/>
+                            <field name="remaining_after" readonly="1"/>
+                            <field name="dispensing_instructions" string="Full Directions"/>
+                            <field name="expiry_record_id"/>
+                            <field name="dose" optional="hide"/>
+                            <field name="route" optional="hide"/>
+                            <field name="frequency" optional="hide"/>
+                            <field name="duration" optional="hide"/>
+                            <field name="caution_instructions" optional="hide"/>
+                            <field name="substitution_reason" optional="hide"/>
+                            <field name="discard_after" optional="hide"/>
+                        </list>
+                        <form string="Medicine Dispensing Details">
+                            <group>
+                                <group>
+                                    <field name="prescribed_product_id"/>
+                                    <field name="product_id"/>
+                                    <field name="substitution_reason" invisible="product_id == prescribed_product_id" required="product_id != prescribed_product_id"/>
+                                    <field name="prescribed_qty"/>
+                                    <field name="qty_dispensed_to_date"/>
+                                    <field name="remaining_qty"/>
+                                    <field name="quantity" string="Qty Dispensed" readonly="1"/>
+                                    <field name="remaining_after"/>
+                                </group>
+                                <group>
+                                    <field name="dose"/>
+                                    <field name="route"/>
+                                    <field name="frequency"/>
+                                    <field name="duration"/>
+                                    <field name="expiry_record_id"/>
+                                    <field name="expiry_date"/>
+                                    <field name="discard_after"/>
+                                </group>
+                            </group>
+                            <group>
+                                <field name="dispensing_instructions" placeholder="Example: Take one tablet by mouth every day after food."/>
+                                <field name="caution_instructions" placeholder="Optional cautionary instructions..."/>
+                            </group>
+                        </form>
+                    </field>
+                </sheet>
+                <footer>
+                    <button name="action_prepare_and_print" type="object" string="Generate Barcode &amp; Print Labels" class="btn-primary"/>
+                    <button string="Cancel" special="cancel" class="btn-secondary"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+</odoo>
