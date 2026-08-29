@@ -1,0 +1,131 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="paperformat_pharmacy_label" model="report.paperformat">
+        <field name="name">Noel's Pharmacy Medication Label 3 x 2</field>
+        <field name="default" eval="False"/>
+        <field name="format">custom</field>
+        <field name="page_height">51</field>
+        <field name="page_width">76</field>
+        <!-- Width is already greater than height. Portrait prevents wkhtmltopdf
+             from swapping the custom dimensions into a tall 2 x 3 page. -->
+        <field name="orientation">Portrait</field>
+        <field name="margin_top">1</field>
+        <field name="margin_bottom">1</field>
+        <field name="margin_left">1</field>
+        <field name="margin_right">1</field>
+        <field name="header_line" eval="False"/>
+        <field name="header_spacing">0</field>
+        <field name="dpi">96</field>
+        <field name="disable_shrinking" eval="True"/>
+    </record>
+
+    <record id="paperformat_pharmacy_label_4x2" model="report.paperformat">
+        <field name="name">Noel's Pharmacy Medication Label 4 x 2</field>
+        <field name="default" eval="False"/>
+        <field name="format">custom</field>
+        <field name="page_height">51</field>
+        <field name="page_width">102</field>
+        <field name="orientation">Portrait</field>
+        <field name="margin_top">1</field>
+        <field name="margin_bottom">1</field>
+        <field name="margin_left">1</field>
+        <field name="margin_right">1</field>
+        <field name="header_line" eval="False"/>
+        <field name="header_spacing">0</field>
+        <field name="dpi">96</field>
+        <field name="disable_shrinking" eval="True"/>
+    </record>
+
+    <record id="action_report_pharmacy_label" model="ir.actions.report">
+        <field name="name">Medication Labels</field>
+        <field name="model">pharmacy.dispensing.line</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">noels_pharmacy.report_pharmacy_medication_label</field>
+        <field name="report_file">noels_pharmacy.report_pharmacy_medication_label</field>
+        <field name="paperformat_id" ref="paperformat_pharmacy_label"/>
+        <field name="print_report_name">'Medication Labels - %s' % (object.dispensing_id.prescription_id.name)</field>
+    </record>
+
+    <record id="action_report_pharmacy_label_4x2" model="ir.actions.report">
+        <field name="name">Medication Labels 4 x 2</field>
+        <field name="model">pharmacy.dispensing.line</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">noels_pharmacy.report_pharmacy_medication_label</field>
+        <field name="report_file">noels_pharmacy.report_pharmacy_medication_label</field>
+        <field name="paperformat_id" ref="paperformat_pharmacy_label_4x2"/>
+        <field name="print_report_name">'Medication Labels 4 x 2 - %s' % (object.dispensing_id.prescription_id.name)</field>
+    </record>
+
+    <template id="report_pharmacy_medication_label">
+        <t t-call="web.html_container">
+            <t t-foreach="docs" t-as="line">
+                <t t-set="fill" t-value="line.dispensing_id"/>
+                <t t-set="rx" t-value="fill.prescription_id"/>
+                <t t-set="patient_partner" t-value="rx.patient_id.partner_id"/>
+                <t t-set="pharmacy_partner" t-value="fill.company_id.partner_id"/>
+                <t t-set="pharmacy_address" t-value="local_address(pharmacy_partner)"/>
+                <t t-set="patient_address" t-value="local_address(patient_partner, fill.label_patient_address)"/>
+                <div class="page" style="position: relative; width: 100%; height: 47mm; margin: 0; padding: 0; box-sizing: border-box; overflow: hidden; color: #000; background: #fff; font-family: Arial, Helvetica, sans-serif; font-size: 7pt; line-height: 1.05;">
+                    <div style="height: 35mm; box-sizing: border-box; overflow: hidden;">
+                    <div style="position: relative; height: 8.2mm; box-sizing: border-box; border-bottom: 0.35mm solid #1f4d7a; overflow: hidden;">
+                        <div style="position: absolute; left: 0; top: 0; width: 42mm; height: 7.9mm; overflow: hidden;">
+                            <img t-att-src="pharmacy_logo_data_uri()" alt="Noel's Pharmacy" style="display: block; height: 5.8mm; max-width: 36mm; object-fit: contain; object-position: left center;"/>
+                            <div t-if="pharmacy_address or pharmacy_partner.phone" style="font-size: 4.1pt; line-height: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                                <span t-if="pharmacy_address" t-esc="pharmacy_address"/>
+                                <span t-if="pharmacy_address and pharmacy_partner.phone"> | </span>
+                                <span t-if="pharmacy_partner.phone" t-esc="pharmacy_partner.phone"/>
+                            </div>
+                        </div>
+                        <div style="position: absolute; right: 0; top: 0.4mm; width: 29mm; text-align: right; font-size: 5.8pt; line-height: 1.15; white-space: nowrap;">
+                            <div style="font-size: 7.8pt; font-weight: 800;">RX# <span t-esc="rx.name"/></div>
+                            <div><strong>FILL:</strong>
+                                <span t-if="fill.prepared_at" t-field="fill.prepared_at" t-options="{'widget': 'date'}"/>
+                                <span t-else="" t-field="fill.dispensed_at" t-options="{'widget': 'date'}"/>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div style="height: 5mm; box-sizing: border-box; padding: 0.55mm 0 0; overflow: hidden;">
+                        <div style="font-size: 8.8pt; line-height: 1; font-weight: 800; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" t-esc="rx.patient_id.name"/>
+                        <div t-if="patient_address" style="font-size: 4.8pt; line-height: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" t-esc="patient_address"/>
+                    </div>
+
+                    <div style="height: 7.6mm; box-sizing: border-box; padding: 0.7mm 0.7mm; border-top: 0.25mm solid #000; overflow: hidden; font-size: 8.3pt; line-height: 1.08; font-weight: 800; text-transform: uppercase;" t-esc="line.dispensing_instructions"/>
+
+                    <div style="height: 5.3mm; box-sizing: border-box; padding: 0.8mm 0.7mm 0.4mm; border-top: 0.3mm solid #000; border-bottom: 0.3mm solid #000; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 9.3pt; line-height: 1; font-weight: 900;">
+                        <span t-esc="line.medication_label_name or line.product_id._pharmacy_label_name()"/>
+                    </div>
+
+                    <table style="width: 100%; height: 4.4mm; box-sizing: border-box; border-collapse: collapse; table-layout: fixed; font-size: 6.2pt; line-height: 1.05;">
+                        <tr>
+                            <td style="width: 20%; padding: 0; vertical-align: middle; white-space: nowrap;"><strong>QTY:</strong> <span t-esc="format_label_quantity(line.quantity)"/></td>
+                            <td style="width: 25%; padding: 0; vertical-align: middle; white-space: nowrap;"><strong>REFILLS:</strong> <span t-esc="rx.refills_allowed"/></td>
+                            <td style="width: 55%; padding: 0; vertical-align: middle; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                                <span t-if="line.discard_after"><strong>DISCARD:</strong> <span t-field="line.discard_after"/></span>
+                            </td>
+                        </tr>
+                    </table>
+
+                    <table style="width: 100%; height: 2.5mm; box-sizing: border-box; border-collapse: collapse; table-layout: fixed; font-size: 5.9pt; line-height: 1.02;">
+                        <tr>
+                            <td style="width: 75%; padding: 0; vertical-align: top; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                                <span t-if="rx.prescriber_id"><strong>PRESCRIBER:</strong> <span t-esc="rx.prescriber_id.name"/></span>
+                            </td>
+                            <td style="width: 25%; padding: 0; vertical-align: top; text-align: right; white-space: nowrap;"><strong>RPH:</strong> <span t-esc="fill.pharmacist_initials"/></td>
+                        </tr>
+                    </table>
+
+                    <div style="height: 2mm; box-sizing: border-box; padding-top: 0.15mm; overflow: hidden; font-size: 5.2pt; line-height: 1; font-weight: 800; text-transform: uppercase; white-space: nowrap; text-overflow: ellipsis;">
+                        <span t-if="line.prescription_line_id.caution_instructions" t-esc="line.prescription_line_id.caution_instructions"/>
+                    </div>
+                    </div>
+
+                    <div t-if="fill.checkout_barcode" style="height: 12mm; box-sizing: border-box; border-top: 0.35mm solid #1f4d7a; padding-top: 0.45mm; overflow: hidden; background: #fff; text-align: center;">
+                        <img t-att-src="checkout_barcode_data_uri(fill.checkout_barcode)" alt="POS checkout barcode" style="display: block; width: 62mm; height: 8.2mm; margin: 0 auto;"/>
+                        <div style="height: 2mm; margin-top: 0.25mm; font-family: 'Courier New', monospace; font-size: 4.8pt; line-height: 1; font-weight: 700; letter-spacing: 0.35mm; white-space: nowrap;" t-esc="fill.checkout_barcode"/>
+                    </div>
+                </div>
+            </t>
+        </t>
+    </template>
+</odoo>

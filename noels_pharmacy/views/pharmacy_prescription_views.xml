@@ -1,0 +1,203 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_pharmacy_prescription_search" model="ir.ui.view">
+        <field name="name">pharmacy.prescription.search</field>
+        <field name="model">pharmacy.prescription</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name"/>
+                <field name="temporary_reference"/>
+                <field name="patient_id"/>
+                <field name="prescriber_id"/>
+                <field name="prescription_date"/>
+                <field name="external_reference"/>
+                <filter name="awaiting" string="Awaiting Review" domain="[('state', '=', 'awaiting_review')]"/>
+                <filter name="open_balance" string="Refill / Balance Available" domain="[('state', '=', 'partially_dispensed')]"/>
+                <filter name="follow_up_due" string="Follow-up Pending" domain="[('state', '=', 'partially_dispensed'), ('partial_fill_open', '=', True), ('follow_up_status', 'in', ('pending', 'contacted'))]"/>
+                <filter name="dispensed" string="Dispensed" domain="[('state', '=', 'dispensed')]"/>
+                <group>
+                    <filter name="group_patient" string="Patient" context="{'group_by': 'patient_id'}"/>
+                    <filter name="group_prescriber" string="Prescriber" context="{'group_by': 'prescriber_id'}"/>
+                    <filter name="group_state" string="Status" context="{'group_by': 'state'}"/>
+                    <filter name="group_date" string="Prescription Date" context="{'group_by': 'prescription_date:month'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="view_pharmacy_prescription_list" model="ir.ui.view">
+        <field name="name">pharmacy.prescription.list</field>
+        <field name="model">pharmacy.prescription</field>
+        <field name="arch" type="xml">
+            <list decoration-warning="state == 'awaiting_review'" decoration-success="state == 'dispensed'" decoration-muted="state == 'cancelled'">
+                <field name="name"/>
+                <field name="patient_id"/>
+                <field name="prescriber_id"/>
+                <field name="prescription_date"/>
+                <field name="valid_until" optional="show"/>
+                <field name="refills_allowed"/>
+                <field name="remaining_total_qty" optional="show"/>
+                <field name="follow_up_date" optional="hide"/>
+                <field name="approved_by_id" optional="show"/>
+                <field name="workflow_state" string="Status"/>
+                <field name="payment_status" widget="badge" optional="show"/>
+                <field name="company_id" groups="base.group_multi_company"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_pharmacy_prescription_form" model="ir.ui.view">
+        <field name="name">pharmacy.prescription.form</field>
+        <field name="model">pharmacy.prescription</field>
+        <field name="arch" type="xml">
+            <form string="Prescription">
+                <header>
+                    <button name="action_submit" type="object" string="Send to Pharmacist" class="btn-primary" groups="noels_pharmacy.group_pharmacy_user,!noels_pharmacy.group_pharmacy_pharmacist" invisible="state != 'draft'"/>
+                    <button name="action_edit_dispensing_details" type="object" string="Edit Dispensing" class="btn-primary" groups="noels_pharmacy.group_pharmacy_pharmacist" invisible="state in ('dispensed', 'cancelled')"/>
+                    <button name="action_print_labels" type="object" string="Reprint Labels" groups="noels_pharmacy.group_pharmacy_pharmacist" invisible="not has_printable_dispensing"/>
+                    <button name="action_cancel" type="object" string="Cancel" invisible="state in ('dispensed', 'cancelled')" confirm="The prescription number and audit history will remain visible. Continue?"/>
+                    <field name="workflow_state" widget="statusbar" statusbar_visible="draft,waiting,ready,done"/>
+                    <field name="state" invisible="1"/>
+                    <field name="partial_fill_open" invisible="1"/>
+                    <field name="has_ready_dispensing" invisible="1"/>
+                    <field name="has_printable_dispensing" invisible="1"/>
+                </header>
+                <sheet>
+                    <div class="oe_button_box" name="button_box">
+                        <button type="object" name="action_view_dispensing" class="oe_stat_button" icon="fa-medkit">
+                            <field name="dispensing_count" widget="statinfo" string="Dispensing"/>
+                        </button>
+                        <button type="object" name="action_view_partial_fill_documents" class="oe_stat_button" icon="fa-copy" invisible="partial_fill_document_count == 0">
+                            <field name="partial_fill_document_count" widget="statinfo" string="Partial Fills"/>
+                        </button>
+                        <button type="object" name="action_view_alerts" class="oe_stat_button" icon="fa-exclamation-triangle">
+                            <field name="alert_count" widget="statinfo" string="Alerts"/>
+                        </button>
+                    </div>
+                    <widget name="web_ribbon" title="Cancelled" bg_color="text-bg-danger" invisible="state != 'cancelled'"/>
+                    <div class="oe_title">
+                        <label for="name" string="Prescription"/>
+                        <h1><field name="name" readonly="1"/></h1>
+                        <span class="text-muted">Original: <field name="temporary_reference" readonly="1" class="oe_inline"/></span>
+                        <div class="mt-2">
+                            <strong>Payment: </strong>
+                            <field name="payment_status" widget="badge" class="oe_inline" decoration-success="payment_status == 'paid'" decoration-info="payment_status == 'awaiting_payment'" decoration-warning="payment_status == 'paid_balance_open'" decoration-danger="payment_status == 'cancelled'"/>
+                        </div>
+                    </div>
+                    <group>
+                        <group>
+                            <field name="patient_id" readonly="state != 'draft'"/>
+                            <field name="patient_phone" readonly="1"/>
+                            <field name="patient_email" readonly="1"/>
+                            <field name="patient_allergy_status" readonly="1"/>
+                            <field name="patient_allergy_summary" readonly="1" class="text-danger"/>
+                            <field name="purchaser_partner_id" readonly="state != 'draft'"/>
+                            <field name="prescriber_id" readonly="state != 'draft'"/>
+                            <field name="external_reference" readonly="state != 'draft'"/>
+                        </group>
+                        <group>
+                            <field name="prescription_date" readonly="state != 'draft'"/>
+                            <field name="valid_until" readonly="state != 'draft'"/>
+                            <field name="source_type" readonly="state != 'draft'"/>
+                            <field name="refills_allowed" readonly="state != 'draft'"/>
+                            <field name="company_id" groups="base.group_multi_company" readonly="state != 'draft'"/>
+                        </group>
+                    </group>
+                    <field name="diagnosis_notes" readonly="state != 'draft'" placeholder="Diagnosis or prescription notes..."/>
+                    <notebook>
+                        <page string="Medicines" name="medicines">
+                            <field name="line_ids" context="{'default_prescription_id': id}">
+                                <list editable="bottom">
+                                    <field name="product_id" readonly="parent.state != 'draft'"/>
+                                    <field name="prescribed_qty" readonly="parent.state != 'draft'"/>
+                                    <field name="dispense_qty" string="Qty Dispensed" readonly="parent.state in ('dispensed', 'cancelled') or parent.has_ready_dispensing"/>
+                                    <field name="current_remaining_qty" string="Remaining Qty" readonly="1"/>
+                                    <field name="company_id" column_invisible="True"/>
+                                    <field name="currency_id" column_invisible="True"/>
+                                    <field name="price_unit" readonly="1"/>
+                                    <field name="tax_ids" widget="many2many_tax_tags" options="{'no_create': True}" readonly="1"/>
+                                    <field name="price_subtotal" string="Amount" readonly="1"/>
+                                </list>
+                            </field>
+                            <group class="oe_subtotal_footer oe_right" colspan="2">
+                                <field name="amount_untaxed" widget="monetary" options="{'currency_field': 'currency_id'}"/>
+                                <field name="amount_tax" widget="monetary" options="{'currency_field': 'currency_id'}"/>
+                                <field name="amount_total" widget="monetary" options="{'currency_field': 'currency_id'}" class="oe_subtotal_footer_separator"/>
+                                <field name="currency_id" invisible="1"/>
+                            </group>
+                        </page>
+                        <page string="Prescription Document" name="documents">
+                            <field name="attachment_ids" widget="many2many_binary" readonly="state == 'cancelled'"/>
+                        </page>
+                        <page string="Partial Fill Follow-up" name="partial_follow_up" invisible="state != 'partially_dispensed' or not partial_fill_open">
+                            <div class="mb-3">
+                                <button name="action_mark_follow_up_contacted" type="object" string="Record Phone / WhatsApp Contact" class="btn-secondary"/>
+                                <button name="action_send_partial_fill_notification" type="object" string="Email Patient" class="btn-secondary" invisible="not patient_email"/>
+                            </div>
+                            <group>
+                                <group>
+                                    <field name="partial_fill_remaining_qty" readonly="1"/>
+                                    <field name="remaining_total_qty" readonly="1" string="Total Remaining Qty"/>
+                                    <field name="outstanding_medicines" readonly="1"/>
+                                    <field name="last_dispensed_at" readonly="1"/>
+                                    <field name="follow_up_date"/>
+                                </group>
+                                <group>
+                                    <field name="follow_up_status" readonly="1"/>
+                                    <field name="follow_up_count" readonly="1"/>
+                                    <field name="last_follow_up_at" readonly="1"/>
+                                    <field name="last_follow_up_by_id" readonly="1"/>
+                                </group>
+                            </group>
+                            <field name="line_ids" context="{'default_prescription_id': id}">
+                                <list create="0" edit="0" delete="0">
+                                    <field name="product_id" readonly="1"/>
+                                    <field name="prescribed_qty" readonly="1"/>
+                                    <field name="qty_dispensed" readonly="1"/>
+                                    <field name="remaining_qty" readonly="1"/>
+                                </list>
+                            </field>
+                            <field name="follow_up_notes" placeholder="Notes from patient contact or supply follow-up..."/>
+                        </page>
+                        <page string="Clinical Alerts" name="alerts">
+                            <field name="clinical_alert_ids" readonly="1">
+                                <list decoration-danger="severity == 'blocking' and status == 'open'" decoration-warning="severity == 'warning' and status == 'open'" decoration-muted="status == 'superseded'">
+                                    <field name="alert_type"/>
+                                    <field name="severity"/>
+                                    <field name="title"/>
+                                    <field name="status"/>
+                                    <field name="overridden_by_id" optional="show"/>
+                                    <field name="overridden_at" optional="hide"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page string="Approval &amp; Cancellation" name="approval">
+                            <group>
+                                <group>
+                                    <field name="approved_by_id" readonly="1"/>
+                                    <field name="approved_at" readonly="1"/>
+                                </group>
+                                <group>
+                                    <field name="cancellation_reason" readonly="state == 'cancelled'" placeholder="Required before cancellation..."/>
+                                </group>
+                            </group>
+                        </page>
+                    </notebook>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_pharmacy_prescription" model="ir.actions.act_window">
+        <field name="name">Prescriptions</field>
+        <field name="res_model">pharmacy.prescription</field>
+        <field name="view_mode">list,form</field>
+        <field name="search_view_id" ref="view_pharmacy_prescription_search"/>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Capture the first prescription</p>
+            <p>Capture and approve the prescription here, then prepare and print its POS checkout labels.</p>
+        </field>
+    </record>
+
+</odoo>
