@@ -16,7 +16,11 @@ class TestOrderPhotos(TransactionCase):
         ])
         self.assertTrue(pictured.image_256)
         self.assertFalse(plain.image_256)
-        for model in ("sale.order.line", "purchase.order.line"):
+        for model in (
+            "sale.order.line", "purchase.order.line",
+            "pharmacy.prescription.line", "pharmacy.dispensing.line",
+            "pharmacy.dispensing.prepare.wizard.line",
+        ):
             with self.subTest(model=model):
                 line = self.env[model].new({})
                 field = line._fields["noels_order_photo"]
