@@ -7,7 +7,7 @@ const source = readFileSync(new URL("../static/src/label_print.js", import.meta.
 const action = { report_type:"qweb-pdf", report_name:"noels_pharmacy.report_pharmacy_medication_label",
     context:{active_ids:[11,12]} };
 function setup({width=215,failAt=0,blocked=false,invalid=false}={}) {
-    let handle, notice, css, afterprint;
+    let handle, notice, css, afterprint, rendering;
     const events = [];
     const env={services:{ui:{block:()=>events.push("block"),unblock:()=>events.push("unblock")},
         notification:{add:(msg,options)=>{ notice=options;return options.onClose; }}}};
@@ -19,7 +19,7 @@ function setup({width=215,failAt=0,blocked=false,invalid=false}={}) {
     },style:{}};
     const pdf={numPages:2,getPage:async i=>({getViewport:()=>({width,height:145}),
         render:()=>({promise:Promise.resolve().then(()=>{if(failAt===i)throw Error();events.push(i);})}),cleanup(){}})};
-    const lib={GlobalWorkerOptions:{},getDocument:()=>({promise:Promise.resolve(pdf),destroy(){}})};
+    const lib={GlobalWorkerOptions:{},getDocument:opts=>{ rendering=opts; return {promise:Promise.resolve(pdf),destroy(){}}; }};
     const file=new Blob(["%PDF-sample"],{type:"application/pdf"});
     vm.runInNewContext(source,{
         registry:{category:()=>({add:(name,fn)=>handle=fn})},document:{createElement:()=>frame,body:{appendChild(){}}},
@@ -31,7 +31,7 @@ function setup({width=215,failAt=0,blocked=false,invalid=false}={}) {
             return {ok:!invalid,headers:{get:()=>"application/pdf"},blob:async()=>file};},
         downloadFile:f=>{assert.equal(f,file);events.push("download");}
     });
-    return {run:(a=action)=>handle(a,{},env),events,css:()=>css,notice:()=>notice};
+    return {run:(a=action)=>handle(a,{},env),events,opts:()=>rendering,doc:frame.contentDocument,css:()=>css,notice:()=>notice};
 }
 test("other reports and HTML use normal Odoo behavior",async()=>{
     const s=setup();
@@ -54,4 +54,14 @@ for(const opts of [{failAt:2},{blocked:true},{width:595}])test("manual fallback 
 test("invalid response returns to Odoo and unblocks UI",async()=>{
     const s=setup({invalid:true});assert.equal(await s.run(),false);
     assert.deepEqual(s.events,["block","fetch","unblock"]);
+});
+
+test("draw embedded glyph outlines in the print frame without OS or parent fonts",async()=>{
+    const s=setup();
+    await s.run();
+    assert.equal(s.opts().ownerDocument,s.doc);
+    assert.equal(s.opts().disableFontFace,true);
+    assert.equal(s.opts().useSystemFonts,false);
+    assert.equal(s.opts().stopAtErrors,true);
+    assert.equal(s.opts().isEvalSupported,false);
 });

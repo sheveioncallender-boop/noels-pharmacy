@@ -45,7 +45,17 @@ async function renderLabels(file, doc) {
     await loadJS(library + "pdf.js");
     const pdfjs = window.pdfjsLib;
     pdfjs.GlobalWorkerOptions.workerSrc = library + "pdf.worker.js";
-    const task = pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()), isEvalSupported: false });
+    // The canvas belongs to the print iframe. Fonts registered on the parent
+    // page cannot reliably be used there. Draw the embedded glyph outlines
+    // directly so Windows font substitution cannot replace the text with boxes.
+    const task = pdfjs.getDocument({
+        data: new Uint8Array(await file.arrayBuffer()),
+        ownerDocument: doc,
+        disableFontFace: true,
+        useSystemFonts: false,
+        stopAtErrors: true,
+        isEvalSupported: false,
+    });
     try {
         const pdf = await task.promise;
         let inches;
