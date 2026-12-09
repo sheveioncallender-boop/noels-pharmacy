@@ -6,7 +6,7 @@ const source = readFileSync(new URL("../static/src/label_print.js", import.meta.
     .replace(/^import .*;$/gm,"");
 const action = { report_type:"qweb-pdf", report_name:"noels_pharmacy.report_pharmacy_medication_label",
     context:{active_ids:[11,12]} };
-function setup({width=215,failAt=0,blocked=false,invalid=false}={}) {
+function setup({width=215,height=145,failAt=0,blocked=false,invalid=false}={}) {
     let handle, notice, css, afterprint, rendering;
     const events = [];
     const env={services:{ui:{block:()=>events.push("block"),unblock:()=>events.push("unblock")},
@@ -17,7 +17,7 @@ function setup({width=215,failAt=0,blocked=false,invalid=false}={}) {
         addEventListener:(name,fn)=>afterprint=fn,
         print(){if(blocked) throw Error();events.push("print");afterprint();}
     },style:{}};
-    const pdf={numPages:2,getPage:async i=>({getViewport:()=>({width,height:145}),
+    const pdf={numPages:2,getPage:async i=>({getViewport:()=>({width,height}),
         render:()=>({promise:Promise.resolve().then(()=>{if(failAt===i)throw Error();events.push(i);})}),cleanup(){}})};
     const lib={GlobalWorkerOptions:{},getDocument:opts=>{ rendering=opts; return {promise:Promise.resolve(pdf),destroy(){}}; }};
     const file=new Blob(["%PDF-sample"],{type:"application/pdf"});
@@ -64,4 +64,30 @@ test("draw embedded glyph outlines in the print frame without OS or parent fonts
     assert.equal(s.opts().useSystemFonts,false);
     assert.equal(s.opts().stopAtErrors,true);
     assert.equal(s.opts().isEvalSupported,false);
+});
+
+const po = {...action,report_name:"purchase.report_purchaseorder"};
+for (const [width,height,expected] of [[595,842,"210mm 297mm"],[612,792,"612pt 792pt"],[842,595,"297mm 210mm"]]) {
+    test("purchase order, two pages, one dialog at "+expected,async()=>{
+        const s=setup({width,height});
+        assert.equal(await s.run(po),true);
+        assert.deepEqual(s.events,["block","fetch",1,2,"unblock","print","remove"]);
+        assert.ok(s.css().includes("size: "+expected+";"));
+        assert.equal(s.opts().disableFontFace,true);
+        assert.equal(s.notice().title,"Purchase order");
+    });
+}
+test("PO print failure retains manual download and never prints partial pages",async()=>{
+    const s=setup({width:595,height:842,failAt:2});
+    assert.equal(await s.run(po),true);
+    assert.deepEqual(s.events,["block","fetch",1,"remove","unblock"]);
+    s.notice().buttons[0].onClick();
+    assert.equal(s.events.at(-1),"download");
+});
+test("standard RFQ and invoice buttons are unaffected",async()=>{
+    const s=setup();
+    for(const report_name of ["purchase.report_purchasequotation","account.report_invoice_with_payments"]) {
+        assert.equal(await s.run({...action,report_name}),false);
+    }
+    assert.deepEqual(s.events,[]);
 });
