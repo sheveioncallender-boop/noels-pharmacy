@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Keep the original HR action, paper format, employee loop and barcode widget. -->
+    <template id="portrait_badge" inherit_id="hr.print_employee_badge" name="Noel's portrait employee badge">
+        <xpath expr="//t[@t-foreach='docs'][@t-as='employee']/div[.//*[@t-field='employee.barcode']]" position="replace">
+            <div style="display: inline-block; vertical-align: top; position: relative; box-sizing: border-box; width: 153pt; height: 243pt; margin: 5pt; page-break-inside: avoid; overflow: hidden; background: white; border: 0.75pt solid #b9ced9; border-radius: 8pt; font-family: Arial, Helvetica, sans-serif; text-align: center; line-height: 1;">
+                <div style="height: 4pt; background-color: #144c80;"><div style="height: 4pt; width: 32%; margin-left: 68%; background-color: #28834c;"/></div>
+                <t t-if="employee.company_id.logo">
+                    <!-- Use the same transparent artwork as the medication labels for Noel's only. -->
+                    <t t-set="noels_logo" t-value="'noel' in employee.company_id.name.lower() and 'pharmacy' in employee.company_id.name.lower()"/>
+                    <table class="table-borderless" style="position: absolute; left: 0; top: 6pt; width: 100%; height: 45pt; border-collapse: collapse;">
+                        <tr><td style="padding: 0; vertical-align: middle; text-align: center; line-height: 0;">
+                            <img t-att-src="employee.env['report.noels_pharmacy.report_pharmacy_medication_label']._pharmacy_logo_data_uri() if noels_logo else image_data_uri(employee.company_id.logo)" alt="Company Logo" style="max-width: 126pt; max-height: 45pt;"/>
+                        </td></tr>
+                    </table>
+                </t>
+                <div style="position: absolute; top: 54pt; left: 34pt; width: 84pt; height: 84pt; box-sizing: border-box; border-radius: 50%; border: 1.5pt solid #318598; padding: 3pt; background: #fff;">
+                    <div style="width: 100%; height: 100%; border-radius: 50%; overflow: hidden; background: #edf6f7;">
+                        <img t-att-src="image_data_uri(employee.avatar_1920)" alt="Employee Image" style="display: block; width: 100%; height: 100%; border-radius: 50%; object-fit: cover;"/>
+                    </div>
+                </div>
+                <t t-set="name_length" t-value="len(employee.name or '')"/>
+                <t t-set="role_length" t-value="len(employee.job_id.name or '')"/>
+                <table class="table-borderless" style="position: absolute; top: 140pt; left: 6pt; width: 140pt; height: 52pt; table-layout: fixed; border-collapse: collapse;">
+                    <tr><td style="padding: 0; vertical-align: middle; text-align: center; word-wrap: break-word;">
+                        <div t-attf-style="color: #103963; font-weight: 700; font-size: {{ 15 if name_length &lt;= 15 else 12 if name_length &lt;= 21 else 10 if name_length &lt;= 40 else 8 }}pt; line-height: 1.08;" t-out="employee.name"/>
+                        <div t-attf-style="color: #19675b; font-size: {{ 10 if role_length &lt;= 25 else 8.5 if role_length &lt;= 46 else 7 }}pt; line-height: 1.12; padding-top: 3pt;" t-out="employee.job_id.name"/>
+                    </td></tr>
+                </table>
+                <div t-if="employee.barcode" style="position: absolute; top: 194pt; left: 5pt; width: 142pt; padding-top: 8pt; border-top: 0.75pt solid #c3d9e0; background-color: white; text-align: center;">
+                    <div t-field="employee.barcode" t-options="{'widget': 'barcode', 'width': 600, 'height': 120, 'img_style': 'width: 140pt; height: 28pt;', 'img_align': 'center'}"/>
+                </div>
+            </div>
+        </xpath>
+    </template>
+</odoo>
