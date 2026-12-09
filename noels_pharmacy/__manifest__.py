@@ -1,7 +1,7 @@
 {
     "name": "Noel's Pharmacy Dispensing",
     "summary": "Complete patient, prescription, dispensing, POS, sales, website and regulatory reporting",
-    "version": "19.0.5.3.2",
+    "version": "19.0.5.3.3",
     "category": "Sales/Point of Sale",
     "author": "Noel's Pharmacy & Wellness Center Ltd",
     "website": "https://noelspharmacy.com",
