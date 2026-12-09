@@ -25,3 +25,9 @@ The selection applies to normal product clicks and scans for quantity-tracked pr
 ## Checks
 
 Run `python checks/test_batches.py` with python-dateutil and `node checks/pos_batch.mjs` from the repository root. These use actual filter domains and simulated records and POS services. For full database testing use a copy with two verified batches, check scan, cancellation, split quantities, checkout, refund, and concurrent tills. Verify native stock moves once and that prepared prescriptions are not counted twice.
+
+## Product card editor
+
+Activate **Noel's Product Batch Cards** after the monitor and POS selection are installed. In Inventory open the saved product and click **Batches & Expiry**. At the till use **Batches** below the price. The product name is fixed. Only products with multiple variants require a variant selection. Enter the printed code, date and units for one batch. Use Edit on an existing receipt to add the missing code. Do not recreate the receipt. Receipt and used batch dates and quantities are locked in this editor.
+
+The editor uses the existing pharmacy record permissions. The POS UI presents read-only details to non-manager cashiers. Odoo enforces the signed-in user's access rules. No stock operations or native lot changes are used. For a newly tracked item open Batches on each running till to refresh the selection flag or synchronize the empty till. Other changes are fetched when choosing the batch. Run `node checks/card_editor.mjs` to check the editor with a simulated data service.

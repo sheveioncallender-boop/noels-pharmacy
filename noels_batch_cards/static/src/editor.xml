@@ -1,0 +1,66 @@
+<templates xml:space="preserve">
+  <t t-name="noels_batch_cards.Editor">
+    <Dialog title="title" size="'md'">
+      <t t-set="data" t-value="state.data"/>
+      <t t-set="d" t-value="state.draft"/>
+      <div t-if="state.error" class="alert alert-danger py-2" role="alert" t-esc="state.error"/>
+      <div t-if="state.notice" class="alert alert-success py-2" role="status" t-esc="state.notice"/>
+      <div t-if="data" t-on-keydown.stop="() => {}" t-on-keypress.stop="() => {}">
+        <h5 class="fw-bold text-break mb-3" t-esc="data.name"/>
+        <t t-if="!d">
+          <div t-if="!data.rows.length" class="bg-light text-center rounded p-4">No batches recorded for this product.</div>
+          <div t-foreach="data.rows" t-as="row" t-key="row.id" class="border rounded p-3 mb-2">
+            <div t-if="data.variants.length > 1" class="small text-muted mb-1" t-esc="row.product"/>
+            <div class="d-flex gap-2 align-items-center justify-content-between flex-wrap">
+              <strong class="text-break" t-esc="row.code || row.reference"/>
+              <span class="badge" t-att-class="row.days &lt; 0 ? 'text-bg-danger' : row.days === 0 || row.status === 'expiring' ? 'text-bg-warning' : 'text-bg-success'">
+                <t t-if="row.days &lt; 0">Expired</t>
+                <t t-elif="row.days === 0">Due today</t>
+                <t t-else=""><t t-esc="row.days"/> days left</t>
+              </span>
+            </div>
+            <div class="small text-muted text-break" t-esc="row.code ? row.reference : 'Batch number not entered'"/>
+            <div class="d-flex flex-wrap gap-3 mt-2 align-items-center">
+              <div><div class="small text-muted">Expiry</div><strong t-esc="dateLabel(row.date)"/></div>
+              <div><div class="small text-muted">Batch estimate</div><strong><t t-esc="row.left"/> <t t-esc="row.unit"/></strong></div>
+              <button type="button" t-if="row.editable and !props.readOnly" class="btn btn-outline-primary ms-auto" t-on-click="() => this.edit(row)">Edit</button>
+            </div>
+          </div>
+          <p class="small text-muted mb-0 mt-3">Compare estimates with the packs on hand. Recording batches does not change inventory.</p>
+        </t>
+        <div t-else="" class="d-flex flex-column gap-3">
+          <label t-if="!d.id and data.variants.length > 1">Variant
+            <select class="form-select mt-1" t-model="d.variant">
+              <option value="">Choose a variant</option>
+              <option t-foreach="data.variants" t-as="v" t-key="v.id" t-att-value="v.id" t-esc="v.name"/>
+            </select>
+          </label>
+          <div t-if="d.id" class="small text-muted"><t t-esc="d.product"/> · <t t-esc="d.reference"/></div>
+          <label>Batch number
+            <input type="text" class="form-control mt-1" t-model="d.code" maxlength="80" placeholder="Code printed on the pack" autocomplete="off"/>
+          </label>
+          <div class="row g-3">
+            <label class="col-12 col-sm-6">Expiry date
+              <input type="date" class="form-control mt-1" t-model="d.date" t-att-disabled="d.locked"/>
+            </label>
+            <label class="col-12 col-sm-6">Quantity (<t t-esc="d.unit"/>)
+              <input type="number" class="form-control mt-1" t-model="d.quantity" step="any" min="0" t-att-disabled="d.locked"/>
+            </label>
+          </div>
+          <p t-if="d.locked" class="small text-muted mb-0">The date and original quantity are protected by receipt or sales history.</p>
+          <p t-else="" class="small text-muted mb-0">Enter the quantity for this batch only. This does not receive stock.</p>
+        </div>
+      </div>
+      <t t-set-slot="footer">
+        <t t-if="state.draft">
+          <button type="button" class="btn btn-primary" t-att-disabled="state.busy" t-on-click="save">Save batch</button>
+          <button type="button" class="btn btn-secondary" t-att-disabled="state.busy" t-on-click="cancel">Cancel</button>
+        </t>
+        <t t-else="">
+          <button type="button" class="btn btn-primary" t-if="state.data and state.data.create and !props.readOnly" t-on-click="() => this.edit(null)">Add batch</button>
+          <button type="button" class="btn btn-secondary" t-on-click="props.close">Close</button>
+        </t>
+      </t>
+    </Dialog>
+  </t>
+</templates>
