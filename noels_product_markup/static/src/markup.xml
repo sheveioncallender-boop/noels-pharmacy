@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="noels_product_markup.Indicator">
+        <t t-set="result" t-value="indicator"/>
+        <span t-ref="indicator" class="d-inline-flex align-items-center gap-2"
+              title="(Sales Price − Cost) ÷ Cost × 100. Enter a cost above zero to calculate markup.">
+            <span class="text-muted">Markup</span>
+            <span class="fw-bold rounded px-2 py-1" t-att-class="result.style" aria-live="polite" t-esc="result.label"/>
+        </span>
+    </t>
+</templates>
