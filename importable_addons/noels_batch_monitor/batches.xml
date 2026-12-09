@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+    <record id="field_pharmacy_expiry_record__x_noel_batch" model="ir.model.fields">
+        <field name="model_id" ref="noels_pharmacy.model_pharmacy_expiry_record"/>
+        <field name="name">x_noel_batch</field>
+        <field name="field_description">Batch Number</field>
+        <field name="ttype">char</field>
+        <field name="state">manual</field>
+        <field name="tracking">1</field>
+        <field name="copied" eval="False"/>
+        <field name="help">Enter the manufacturer's batch code exactly as printed on the pack. Leave blank until verified.</field>
+    </record>
+
+    <record id="batch_form" model="ir.ui.view">
+        <field name="name">noels.batch.form</field>
+        <field name="model">pharmacy.expiry.record</field>
+        <field name="inherit_id" ref="noels_pharmacy.view_pharmacy_expiry_record_form"/>
+        <field name="arch" type="xml">
+            <field name="product_id" position="after">
+                <field name="x_noel_batch" placeholder="Batch number on the pack"/>
+            </field>
+            <field name="available_quantity" position="attributes">
+                <attribute name="string">Received less dispensed</attribute>
+            </field>
+            <field name="on_hand_qty" position="attributes">
+                <attribute name="string">Product stock (all batches)</attribute>
+            </field>
+            <xpath expr="//group[.//field[@name='stock_picking_id']][not(parent::group)]" position="before">
+                <div class="text-muted mb-3">
+                    Match the batch number and expiry to the pack. Check existing receipts before adding a new record.
+                    This screen does not adjust stock. Received less dispensed excludes ordinary retail sales.
+                </div>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="batch_list" model="ir.ui.view">
+        <field name="name">noels.batch.list</field>
+        <field name="model">pharmacy.expiry.record</field>
+        <field name="inherit_id" ref="noels_pharmacy.view_pharmacy_expiry_record_list"/>
+        <field name="arch" type="xml">
+            <xpath expr="//list" position="attributes">
+                <attribute name="default_order">expiry_date asc, id asc</attribute>
+            </xpath>
+            <field name="internal_reference" position="attributes"><attribute name="optional">hide</attribute></field>
+            <field name="product_id" position="after">
+                <field name="x_noel_batch"/>
+                <field name="name" optional="hide"/>
+            </field>
+            <field name="warning_days" position="attributes"><attribute name="optional">hide</attribute></field>
+            <field name="expiry_status" position="attributes">
+                <attribute name="widget">badge</attribute>
+                <attribute name="decoration-danger">expiry_status == 'expired'</attribute>
+                <attribute name="decoration-warning">expiry_status == 'expiring'</attribute>
+                <attribute name="decoration-success">expiry_status == 'valid'</attribute>
+            </field>
+            <field name="received_quantity" position="attributes"><attribute name="string">Received</attribute></field>
+            <field name="available_quantity" position="attributes">
+                <attribute name="optional">hide</attribute>
+                <attribute name="string">Received less dispensed</attribute>
+            </field>
+            <field name="on_hand_qty" position="attributes">
+                <attribute name="optional">hide</attribute>
+                <attribute name="string">Product stock (all batches)</attribute>
+            </field>
+        </field>
+    </record>
+
+    <record id="batch_search" model="ir.ui.view">
+        <field name="name">noels.batch.search</field>
+        <field name="model">pharmacy.expiry.record</field>
+        <field name="inherit_id" ref="noels_pharmacy.view_pharmacy_expiry_record_search"/>
+        <field name="arch" type="xml">
+            <field name="name" position="before">
+                <field name="x_noel_batch" string="Product, barcode or batch"
+                    filter_domain="['|','|','|', ('product_id.name','ilike', self), ('product_id.barcode','=', self), ('internal_reference','ilike', self), ('x_noel_batch','ilike', self)]"/>
+            </field>
+            <filter name="expired" position="replace">
+                <filter name="expired" string="Expired" domain="[('expiry_date','&lt;',context_today().strftime('%Y-%m-%d'))]"/>
+                <filter name="due30" string="Today to 30 days" domain="[('expiry_date','&gt;=',context_today().strftime('%Y-%m-%d')),('expiry_date','&lt;=',(context_today()+relativedelta(days=30)).strftime('%Y-%m-%d'))]"/>
+                <filter name="due60" string="31–60 days" domain="[('expiry_date','&gt;',(context_today()+relativedelta(days=30)).strftime('%Y-%m-%d')),('expiry_date','&lt;=',(context_today()+relativedelta(days=60)).strftime('%Y-%m-%d'))]"/>
+                <filter name="due90" string="61–90 days" domain="[('expiry_date','&gt;',(context_today()+relativedelta(days=60)).strftime('%Y-%m-%d')),('expiry_date','&lt;=',(context_today()+relativedelta(days=90)).strftime('%Y-%m-%d'))]"/>
+                <filter name="later" string="Over 90 days" domain="[('expiry_date','&gt;',(context_today()+relativedelta(days=90)).strftime('%Y-%m-%d'))]"/>
+                <separator/>
+            </filter>
+            <filter name="archived" position="before">
+                <separator/>
+                <filter name="missing_batch" string="Missing batch number" domain="[('x_noel_batch','=',False)]"/>
+                <separator/>
+            </filter>
+            <filter name="group_product" position="after">
+                <filter name="group_batch" string="Batch number" context="{'group_by':'x_noel_batch'}"/>
+            </filter>
+        </field>
+    </record>
+    <record id="all_batches" model="ir.actions.act_window">
+        <field name="name">Batches &amp; Expiry</field>
+        <field name="res_model">pharmacy.expiry.record</field>
+        <field name="view_mode">list,form</field>
+        <field name="view_id" ref="noels_pharmacy.view_pharmacy_expiry_record_list"/>
+        <field name="search_view_id" ref="noels_pharmacy.view_pharmacy_expiry_record_search"/>
+        <field name="help" type="html"><p>No batches match this view. Clear filters to see all active records.</p></field>
+    </record>
+    <menuitem id="monitor" name="Batches &amp; Expiry" parent="noels_pharmacy.menu_pharmacy_monitoring" action="all_batches" sequence="5"/>
+    <menuitem id="stock_monitor" name="Batches &amp; Expiry" parent="stock.menu_stock_inventory_control" action="all_batches" sequence="12" groups="stock.group_stock_user"/>
+</odoo>
