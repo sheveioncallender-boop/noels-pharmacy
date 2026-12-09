@@ -1,0 +1,145 @@
+/** @odoo-module **/
+
+import { registry } from "@web/core/registry";
+import { loadJS } from "@web/core/assets";
+import { downloadFile } from "@web/core/network/download";
+import { user } from "@web/core/user";
+import { getReportUrl } from "@web/webclient/actions/reports/utils";
+
+const reportName = "noels_pharmacy.report_pharmacy_medication_label";
+const library = "/web/static/lib/pdfjs/build/";
+let dismissPrevious;
+
+// Use Odoo's normal report payload and permissions. Never call the dispensing
+// wizard again to obtain a fallback copy or after a cancelled print.
+async function labelPDF(action) {
+    const body = new FormData();
+    body.append("data", JSON.stringify([getReportUrl(action, "pdf"), action.report_type]));
+    body.append("context", JSON.stringify({ ...user.context, ...action.context }));
+    body.append("token", "dummy-because-api-expects-one");
+    if (odoo.csrf_token) body.append("csrf_token", odoo.csrf_token);
+    const response = await fetch("/report/download", {
+        method: "POST", body, credentials: "same-origin", cache: "no-store",
+        signal: AbortSignal.timeout(60000),
+    });
+    if (!response.ok || !response.headers.get("content-type")?.includes("application/pdf")) {
+        throw new Error("No medication label PDF received");
+    }
+    const file = await response.blob();
+    if (await file.slice(0, 5).text() !== "%PDF-") throw new Error("Invalid label PDF");
+    return file;
+}
+
+function stock(view) {
+    const inches = Math.round(view.width / 72);
+    if (![3, 4].includes(inches) || Math.abs(view.width - inches * 72) > 3 ||
+        Math.abs(view.height - 144) > 3) {
+        throw new Error("Unsupported label size");
+    }
+    return inches;
+}
+
+async function renderLabels(file, doc) {
+    // Render locally with Odoo's bundled PDF.js. This also works when Chrome
+    // is set to download PDFs instead of opening the built-in PDF viewer.
+    await loadJS(library + "pdf.js");
+    const pdfjs = window.pdfjsLib;
+    pdfjs.GlobalWorkerOptions.workerSrc = library + "pdf.worker.js";
+    const task = pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()), isEvalSupported: false });
+    try {
+        const pdf = await task.promise;
+        let inches;
+        for (let index = 1; index <= pdf.numPages; index++) {
+            const page = await pdf.getPage(index);
+            const size = stock(page.getViewport({ scale: 1 }));
+            if (index === 1) {
+                inches = size;
+                const css = doc.createElement("style");
+                css.textContent = `
+                    @page { size: ${inches}in 2in; margin: 0; }
+                    html, body { margin: 0; padding: 0; background: white; }
+                    canvas { display: block; width: ${inches}in; height: 2in;
+                             break-inside: avoid; print-color-adjust: exact; }
+                    canvas + canvas { break-before: page; page-break-before: always; }
+                `;
+                doc.head.appendChild(css);
+            } else if (size !== inches) {
+                throw new Error("Mixed label sizes");
+            }
+            const canvas = doc.createElement("canvas");
+            const viewport = page.getViewport({ scale: 600 / 72 });
+            canvas.width = Math.ceil(viewport.width);
+            canvas.height = Math.ceil(viewport.height);
+            doc.body.appendChild(canvas);
+            await page.render({ canvasContext: canvas.getContext("2d"), viewport, intent: "print" }).promise;
+            page.cleanup();
+        }
+        if (!inches) throw new Error("No labels");
+    } finally {
+        await task.destroy();
+    }
+}
+
+async function printLabels(action, options, env) {
+    if (action.report_type !== "qweb-pdf" || action.report_name !== reportName) return false;
+    const { ui, notification } = env.services;
+    dismissPrevious?.();
+    let file;
+    let frame;
+    let cleanupTimer;
+    const cleanup = () => {
+        clearTimeout(cleanupTimer);
+        frame?.remove();
+        frame = null;
+    };
+    ui.block();
+    try {
+        file = await labelPDF(action);
+        frame = document.createElement("iframe");
+        frame.title = "Medication labels";
+        frame.style.cssText = "position:fixed;left:-2000px;top:0;width:4in;height:2in;border:0;pointer-events:none";
+        document.body.appendChild(frame);
+        const doc = frame.contentDocument;
+        doc.title = "Medication labels";
+        await renderLabels(file, doc);
+        await new Promise((resolve) => window.requestAnimationFrame(resolve));
+    } catch {
+        cleanup();
+        if (!file) return false; // Odoo handles authentication and report errors.
+    } finally {
+        ui.unblock();
+    }
+    let requested = false;
+    if (frame) {
+        try {
+            const printer = frame.contentWindow;
+            printer.addEventListener("afterprint", () => setTimeout(cleanup, 0), { once: true });
+            cleanupTimer = setTimeout(cleanup, 120000);
+            printer.print();
+            requested = true;
+        } catch {
+            cleanup();
+        }
+    }
+    // A browser can suppress print() without throwing. Keep a short-lived
+    // manual fallback for this job, never auto-download or auto-retry printing.
+    const close = notification.add(requested ?
+        "If the print dialog didn’t open, you can download the labels." :
+        "Print preview unavailable. Download the labels to print them.", {
+        title: "Medication labels",
+        type: requested ? "info" : "warning",
+        autocloseDelay: requested ? 12000 : 30000,
+        buttons: [{
+            name: "Download PDF",
+            onClick: () => {
+                downloadFile(file, "Medication Labels.pdf", "application/pdf");
+                close();
+            },
+        }],
+        onClose: () => { if (dismissPrevious === close) dismissPrevious = undefined; },
+    });
+    dismissPrevious = close;
+    return true;
+}
+
+registry.category("ir.actions.report handlers").add("noels_label_print", printLabels, { sequence: 5 });
