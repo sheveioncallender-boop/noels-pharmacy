@@ -187,7 +187,7 @@ class PharmacyExpiryRecord(models.Model):
         return super().unlink()
 
     @api.model
-    def find_earliest_available(self, product, company=None):
+    def _available_for_dispensing(self, product, company=None):
         company = company or self.env.company
         today = fields.Date.context_today(self)
         candidates = self.search(
@@ -199,7 +199,28 @@ class PharmacyExpiryRecord(models.Model):
             ],
             order="expiry_date, id",
         )
-        return candidates.filtered(lambda record: record.available_quantity > 0)[:1]
+        balance = "noel_balance" if "noel_balance" in self._fields else "available_quantity"
+        return candidates.filtered(lambda record: record[balance] > 0)
+
+    @api.model
+    def find_earliest_available(self, product, company=None):
+        return self._available_for_dispensing(product, company)[:1]
+
+    @api.model
+    def _single_dispensing_batch(self, product, company):
+        choices = self._available_for_dispensing(product, company)
+        return choices if len(choices) == 1 else self.browse()
+
+    @api.depends("name", "expiry_date")
+    @api.depends_context("pharmacy_batch_picker")
+    def _compute_display_name(self):
+        super()._compute_display_name()
+        if self.env.context.get("pharmacy_batch_picker"):
+            for batch in self:
+                code = batch["x_noel_batch"] if "x_noel_batch" in batch._fields else False
+                batch.display_name = " · ".join(filter(None, (
+                    code, fields.Date.to_string(batch.expiry_date), batch.name,
+                )))
 
 
 class PurchaseOrderLine(models.Model):
@@ -288,3 +309,4 @@ class StockMove(models.Model):
             )
             move.pharmacy_expiry_record_id = record
         return result
+

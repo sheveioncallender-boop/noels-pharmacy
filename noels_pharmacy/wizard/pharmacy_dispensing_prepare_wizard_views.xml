@@ -33,7 +33,11 @@
                             <field name="remaining_after" readonly="1"/>
                             <field name="dispensing_instructions" string="Full Directions"/>
                             <field name="discard_after"/>
-                            <field name="expiry_date"/>
+                            <field name="available_expiry_ids" column_invisible="1"/>
+                            <field name="expiry_record_id" string="Batch / Expiry"
+                                   domain="[('id', 'in', available_expiry_ids)]"
+                                   context="{'pharmacy_batch_picker': True}" options="{'no_create': True, 'no_open': True}"/>
+                            <field name="expiry_date" readonly="expiry_record_id or available_expiry_ids" force_save="1"/>
                             <field name="days_to_expiry" readonly="1"/>
                             <field name="dose" optional="hide"/>
                             <field name="route" optional="hide"/>
@@ -60,7 +64,11 @@
                                     <field name="route"/>
                                     <field name="frequency"/>
                                     <field name="duration"/>
-                                    <field name="expiry_date"/>
+                                    <field name="available_expiry_ids" invisible="1"/>
+                                    <field name="expiry_record_id" string="Batch / Expiry"
+                                           domain="[('id', 'in', available_expiry_ids)]"
+                                           context="{'pharmacy_batch_picker': True}" options="{'no_create': True, 'no_open': True}"/>
+                                    <field name="expiry_date" readonly="expiry_record_id or available_expiry_ids" force_save="1"/>
                                     <field name="days_to_expiry" readonly="1"/>
                                     <field name="discard_after"/>
                                 </group>
@@ -106,3 +114,4 @@
         </field>
     </record>
 </odoo>
+

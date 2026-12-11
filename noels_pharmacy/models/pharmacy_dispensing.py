@@ -276,6 +276,13 @@ class PharmacyDispensing(models.Model):
                         _("The prepared quantity for %s exceeds the remaining prescription quantity.")
                         % line.product_id.display_name
                     )
+                batch = line.expiry_record_id
+                if batch and (
+                    batch.product_id != line.product_id
+                    or batch.company_id != dispensing.company_id
+                    or batch.expiry_date != line.expiry_date
+                ):
+                    raise UserError(_("Match the medicine, batch and expiry before confirming this fill."))
                 if line.product_id.product_tmpl_id.pharmacy_expiry_tracking:
                     if not line.expiry_date:
                         raise UserError(
@@ -1101,3 +1108,4 @@ class PharmacyDispensingLine(models.Model):
         ):
             raise UserError(_("Confirmed dispensing lines cannot be deleted."))
         return super().unlink()
+

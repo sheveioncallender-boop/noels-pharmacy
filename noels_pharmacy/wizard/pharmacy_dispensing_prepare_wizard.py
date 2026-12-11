@@ -110,7 +110,7 @@ class PharmacyDispensingPrepareWizard(models.TransientModel):
                 line = source_line
                 product = line.substituted_product_id or line.product_id
                 quantity = line.dispense_qty
-                expiry_record = Expiry.find_earliest_available(
+                expiry_record = Expiry._single_dispensing_batch(
                     product,
                     prescription.company_id,
                 )
@@ -256,6 +256,8 @@ class PharmacyDispensingPrepareWizard(models.TransientModel):
                     _("The dispensed quantity for %s exceeds the remaining quantity.")
                     % line.prescribed_product_id.display_name
                 )
+            if line.quantity > 0:
+                line._check_selected_batch()
             substituted = line.product_id != line.prescribed_product_id
             if substituted and not line.substitution_reason:
                 raise ValidationError(
@@ -409,6 +411,9 @@ class PharmacyDispensingPrepareWizardLine(models.TransientModel):
     dispensing_instructions = fields.Text(string="Full Directions")
     caution_instructions = fields.Text(string="Caution Instructions")
     substitution_reason = fields.Char()
+    available_expiry_ids = fields.Many2many(
+        "pharmacy.expiry.record", compute="_compute_available_expiries",
+    )
     expiry_record_id = fields.Many2one(
         "pharmacy.expiry.record",
         string="Source Expiry Record",
@@ -423,6 +428,29 @@ class PharmacyDispensingPrepareWizardLine(models.TransientModel):
         string="Days to Expiry",
     )
     discard_after = fields.Date()
+
+    @api.depends("product_id", "wizard_id.company_id")
+    def _compute_available_expiries(self):
+        expiry_model = self.env["pharmacy.expiry.record"]
+        for line in self:
+            line.available_expiry_ids = expiry_model._available_for_dispensing(
+                line.product_id, line.wizard_id.company_id
+            ) if line.product_id else expiry_model.browse()
+
+    @api.onchange("expiry_record_id")
+    def _onchange_expiry_record_id(self):
+        self.expiry_date = self.expiry_record_id.expiry_date
+
+    def _check_selected_batch(self):
+        self.ensure_one()
+        choices = self.env["pharmacy.expiry.record"]._available_for_dispensing(
+            self.product_id, self.wizard_id.company_id
+        )
+        batch = self.expiry_record_id
+        if choices and not batch:
+            raise ValidationError(_("Select the batch printed on the pack."))
+        if batch and (batch not in choices or batch.expiry_date != self.expiry_date):
+            raise ValidationError(_("Match the pack and select its current batch and expiry again."))
 
     @api.depends("quantity", "remaining_qty")
     def _compute_remaining_after(self):
@@ -452,7 +480,7 @@ class PharmacyDispensingPrepareWizardLine(models.TransientModel):
         )
         expiry_record = self.env[
             "pharmacy.expiry.record"
-        ].find_earliest_available(
+        ]._single_dispensing_batch(
             self.product_id,
             self.wizard_id.company_id,
         )
@@ -463,3 +491,4 @@ class PharmacyDispensingPrepareWizardLine(models.TransientModel):
     def _check_quantity(self):
         if any(line.quantity < 0 for line in self):
             raise ValidationError(_("Qty Dispensed cannot be negative."))
+

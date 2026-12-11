@@ -232,6 +232,31 @@ class TestNoelsPharmacyCore(TransactionCase):
         )
         self.assertFalse(result["ok"])
 
+    def test_pack_selection_preserves_identity_for_equal_dates(self):
+        first = self.expiry_record
+        second = self.env["pharmacy.expiry.record"].create({
+            "product_id": self.product.id,
+            "expiry_date": first.expiry_date,
+            "received_quantity": 80,
+        })
+        prescription = self._create_prescription()
+        action = prescription.action_edit_dispensing_details()
+        wizard = self.env[action["res_model"]].browse(action["res_id"])
+        line = wizard.line_ids
+        self.assertFalse(line.expiry_record_id)
+        with self.assertRaises(ValidationError):
+            line._check_selected_batch()
+        line.expiry_record_id = second
+        line._onchange_expiry_record_id()
+        self.assertEqual(line.expiry_date, second.expiry_date)
+        line._check_selected_batch()
+        line.expiry_date += relativedelta(days=1)
+        with self.assertRaises(ValidationError):
+            line._check_selected_batch()
+        line._onchange_expiry_record_id()
+        wizard.with_context(pharmacy_remaining_fill_policy="create").action_prepare_and_print()
+        self.assertEqual(prescription.dispensing_ids.line_ids.expiry_record_id, second)
+
     def test_two_step_wizard_collects_directions_and_prints(self):
         self.partner.write(
             {
@@ -261,6 +286,7 @@ class TestNoelsPharmacyCore(TransactionCase):
         self.assertEqual(len(wizard.line_ids), 1)
         self.assertIn("123 Main Road", wizard.patient_address)
         self.assertIn("Amoxicillin", wizard.line_ids.medication_label_name)
+        self.expiry_record.active = False
         simple_expiry = fields.Date.context_today(self.env.user) + relativedelta(days=30)
         discard_after = fields.Date.context_today(self.env.user) + relativedelta(days=14)
         wizard.line_ids.expiry_record_id = False
@@ -516,3 +542,4 @@ class TestNoelsPharmacyCore(TransactionCase):
         picking._pharmacy_link_records(prescription)
         self.assertEqual(picking.pharmacy_prescription_id, prescription)
         self.assertEqual(picking.pharmacy_patient_id, self.patient)
+
